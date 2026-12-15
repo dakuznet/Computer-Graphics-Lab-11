@@ -2,6 +2,7 @@ import math
 import numpy as np
 import glfw
 from OpenGL.GL import *
+from gradient import GradientShape, VERT_GRADIENT, FRAG_GRADIENT  # пункт 4
 
 # шейдеры
 VERT = """
@@ -32,9 +33,9 @@ def compile_shader(src, kind):
         raise RuntimeError(glGetShaderInfoLog(sh).decode())
     return sh
 
-def make_program(frag_src):
+def make_program(frag_src, vert_src=VERT):
     prog = glCreateProgram()
-    glAttachShader(prog, compile_shader(VERT, GL_VERTEX_SHADER))
+    glAttachShader(prog, compile_shader(vert_src, GL_VERTEX_SHADER))
     glAttachShader(prog, compile_shader(frag_src, GL_FRAGMENT_SHADER))
     glLinkProgram(prog)
     if not glGetProgramiv(prog, GL_LINK_STATUS):
@@ -57,11 +58,12 @@ def fan_geometry():
     return verts, GL_TRIANGLE_FAN
 
 def pentagon_geometry():
-    cx, cy, r = 0.70, 0.0, 0.33
+    cx, cy, r = 0.70, -0.05, 0.45
+    aspect = 540 / 960   # окно не квадратное, иначе пятиугольник растянется
     verts = []
     for k in range(5):
         a = math.radians(90 + k * 72)
-        verts += [cx + r * math.cos(a), cy + r * math.sin(a)]
+        verts += [cx + r * math.cos(a) * aspect, cy + r * math.sin(a)]
     return verts, GL_TRIANGLE_FAN
 
 # vao + vbo
@@ -96,7 +98,7 @@ def main():
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
     glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
-    win = glfw.create_window(960, 540, "Lab 11: flat shading (items 1-2)",
+    win = glfw.create_window(960, 540, "Lab 11 (keys 2 / 4)",
                              None, None)
     if not win:
         glfw.terminate(); raise RuntimeError("window failed")
@@ -108,21 +110,39 @@ def main():
         glViewport(0, 0, w, h)
     glfw.set_framebuffer_size_callback(win, on_resize)
 
-    shapes = [
+    # пункт 2: цвет - константа в шейдере
+    flat = [
         Shape("quad",     *quad_geometry(),     make_program(frag_constant(0.90, 0.20, 0.20))),
         Shape("fan",      *fan_geometry(),      make_program(frag_constant(0.20, 0.80, 0.30))),
         Shape("pentagon", *pentagon_geometry(), make_program(frag_constant(0.25, 0.45, 0.90))),
     ]
 
+    # пункт 4: градиент, у каждой вершины свой цвет
+    grad_prog = make_program(FRAG_GRADIENT, VERT_GRADIENT)
+    gradient = [
+        GradientShape("quad",     *quad_geometry(),     grad_prog),
+        GradientShape("fan",      *fan_geometry(),      grad_prog),
+        GradientShape("pentagon", *pentagon_geometry(), grad_prog),
+    ]
+
+    # клавиши 2 / 4 переключают режим (пункт 3 добавить так же)
+    modes = {glfw.KEY_2: flat, glfw.KEY_4: gradient}
+    current = [gradient]
+
+    def on_key(win, key, scancode, action, mods):
+        if action == glfw.PRESS and key in modes:
+            current[0] = modes[key]
+    glfw.set_key_callback(win, on_key)
+
     glClearColor(0.06, 0.06, 0.09, 1.0)
     while not glfw.window_should_close(win):
         glfw.poll_events()
         glClear(GL_COLOR_BUFFER_BIT)
-        for s in shapes:
+        for s in current[0]:
             s.draw()
         glfw.swap_buffers(win)
 
-    for s in shapes:
+    for s in flat + gradient:
         s.release()
     glfw.terminate()
 
