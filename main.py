@@ -3,6 +3,7 @@ import numpy as np
 import glfw
 from OpenGL.GL import *
 from gradient import GradientShape, VERT_GRADIENT, FRAG_GRADIENT  # пункт 4
+from uniform import UniformShape, VERT_UNIFORM, FRAG_UNIFORM      # пункт 3
 
 # шейдеры
 VERT = """
@@ -98,7 +99,7 @@ def main():
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
     glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
-    win = glfw.create_window(960, 540, "Lab 11 (keys 2 / 4)",
+    win = glfw.create_window(960, 540, "Lab 11 (keys 2 / 3 / 4)",
                              None, None)
     if not win:
         glfw.terminate(); raise RuntimeError("window failed")
@@ -117,6 +118,14 @@ def main():
         Shape("pentagon", *pentagon_geometry(), make_program(frag_constant(0.25, 0.45, 0.90))),
     ]
 
+    # пункт 3: плоский цвет через uniform из основной программы
+    uni_prog = make_program(FRAG_UNIFORM, VERT_UNIFORM)
+    uniform = [
+        UniformShape("quad",     *quad_geometry(),     uni_prog),
+        UniformShape("fan",      *fan_geometry(),      uni_prog),
+        UniformShape("pentagon", *pentagon_geometry(), uni_prog),
+    ]
+
     # пункт 4: градиент, у каждой вершины свой цвет
     grad_prog = make_program(FRAG_GRADIENT, VERT_GRADIENT)
     gradient = [
@@ -125,8 +134,8 @@ def main():
         GradientShape("pentagon", *pentagon_geometry(), grad_prog),
     ]
 
-    # клавиши 2 / 4 переключают режим (пункт 3 добавить так же)
-    modes = {glfw.KEY_2: flat, glfw.KEY_4: gradient}
+    # клавиши 2 / 3 / 4 переключают режим
+    modes = {glfw.KEY_2: flat, glfw.KEY_3: uniform, glfw.KEY_4: gradient}
     current = [gradient]
 
     def on_key(win, key, scancode, action, mods):
@@ -142,7 +151,7 @@ def main():
             s.draw()
         glfw.swap_buffers(win)
 
-    for s in flat + gradient:
+    for s in flat + uniform + gradient:
         s.release()
     glfw.terminate()
 
